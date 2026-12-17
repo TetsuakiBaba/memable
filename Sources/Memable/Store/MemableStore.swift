@@ -74,6 +74,12 @@ final class MemableStore {
             HotKeyManager.shared.setEnabled(globalShortcutsEnabled, keys: KeyIds.all)
         }
     }
+    var typography = TypographySettings.default {
+        didSet {
+            guard typography != oldValue else { return }
+            defaults.set(try? JSONEncoder().encode(typography), forKey: Keys.typography)
+        }
+    }
     private(set) var externalPath: String?
 
     // MARK: Transient UI state
@@ -110,6 +116,7 @@ final class MemableStore {
         static let collapsedGroups = "collapsedGroups"
         static let appearance = "appearance"
         static let globalShortcuts = "globalShortcutsEnabled"
+        static let typography = "typography"
         static let externalPath = "externalPath"
         static let didMigrateElectron = "didMigrateElectronConfig"
     }
@@ -153,6 +160,8 @@ final class MemableStore {
         collapsedGroupIds = Set(defaults.stringArray(forKey: Keys.collapsedGroups) ?? [])
         appearance = defaults.string(forKey: Keys.appearance).flatMap(AppearanceMode.init(rawValue:)) ?? .system
         globalShortcutsEnabled = defaults.bool(forKey: Keys.globalShortcuts)
+        typography = defaults.data(forKey: Keys.typography)
+            .flatMap { try? JSONDecoder().decode(TypographySettings.self, from: $0) } ?? .default
         externalPath = defaults.string(forKey: Keys.externalPath)
     }
 

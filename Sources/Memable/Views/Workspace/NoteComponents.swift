@@ -7,7 +7,6 @@ enum NoteLayout {
     static let headerHeight: CGFloat = 36
     static let minWidth: Double = 230
     static let minHeight: Double = 100
-    static let textFont = NSFont.systemFont(ofSize: 13)
     static let textInset = NSSize(width: 8, height: 10)
 }
 
@@ -24,15 +23,15 @@ struct NoteHeaderView: View {
         HStack(spacing: 6) {
             if let key = store.keyIdsByNoteId[note.id] {
                 Text(key)
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(Color.black.opacity(0.1)))
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .frame(minWidth: 16, minHeight: 16)
+                    .overlay(RoundedRectangle(cornerRadius: 2).stroke(Theme.noteText.opacity(0.45), lineWidth: 0.75))
                     .fixedSize()
                     .help("Shortcut key: \(key)")
             }
             Text(note.title.isEmpty ? " " : note.title)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
+                .tracking(0.4)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -48,7 +47,6 @@ struct NoteHeaderView: View {
         }
         .padding(.horizontal, 10)
         .frame(height: NoteLayout.headerHeight)
-        .background(Color.black.opacity(0.05))
         .foregroundStyle(Theme.noteText)
     }
 
@@ -57,7 +55,7 @@ struct NoteHeaderView: View {
             ForEach(NoteColor.allCases) { color in
                 Circle()
                     .fill(color.swiftUIColor)
-                    .overlay(Circle().stroke(Color.black.opacity(color == note.color ? 0.7 : 0.2), lineWidth: color == note.color ? 1.5 : 0.5))
+                    .overlay(Circle().stroke(Color.black.opacity(color == note.color ? 0.75 : 0.18), lineWidth: color == note.color ? 1.25 : 0.5))
                     .frame(width: compact ? 11 : 13, height: compact ? 11 : 13)
                     .contentShape(Circle())
                     .onTapGesture { store.setColor(note.id, color) }
@@ -99,7 +97,7 @@ struct NoteHeaderView: View {
             iconButton(store.copiedNoteIds.contains(note.id) ? "checkmark" : "doc.on.doc", help: "Copy") {
                 store.copyNote(note.id)
             }
-            iconButton("trash", help: "Delete (⌘Z to undo)", tint: Color(hex: 0xB3261E)) {
+            iconButton("trash", help: "Delete (⌘Z to undo)", tint: Color(hex: 0xB8322A)) {
                 store.deleteNote(note.id, undoManager: undoManager)
             }
         }
@@ -108,8 +106,8 @@ struct NoteHeaderView: View {
     private func iconButton(_ systemName: String, help: String, tint: Color? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 12))
-                .foregroundStyle(tint ?? Theme.noteText)
+                .font(.system(size: 11.5, weight: .light))
+                .foregroundStyle(tint ?? Theme.noteText.opacity(0.75))
                 .frame(width: 22, height: 22)
                 .contentShape(Rectangle())
         }
@@ -136,6 +134,7 @@ struct NoteTextBody: View {
                 PlainTextEditor(
                     text: Binding(get: { store.note(note.id)?.content ?? "" },
                                   set: { store.setContent(note.id, $0); didChange($0) }),
+                    typography: store.typography.resolved,
                     onEndEditing: endEditing,
                     onDropFiles: { urls, insert in store.importAttachments(urls) { insert($0.joined(separator: "\n")) } }
                 )
@@ -180,10 +179,7 @@ struct NoteTextBody: View {
     }
 
     private func textHeight(_ text: String, width: CGFloat) -> CGFloat {
-        let measured = (text.isEmpty ? " " : text + (text.hasSuffix("\n") ? " " : "")) as NSString
-        return ceil(measured.boundingRect(with: NSSize(width: max(40, width), height: .greatestFiniteMagnitude),
-                                          options: [.usesLineFragmentOrigin, .usesFontLeading],
-                                          attributes: [.font: NoteLayout.textFont]).height)
+        store.typography.resolved.editorTextHeight(text, width: width)
     }
 
     private func beginEditing() {
@@ -220,19 +216,20 @@ struct MarkdownPreview: View {
     let markdown: String
 
     var body: some View {
+        let typography = store.typography.resolved
         Group {
             if markdown.isEmpty {
                 Text("Empty note — click to edit")
-                    .foregroundStyle(Theme.noteText.opacity(0.45))
-                    .italic()
+                    .foregroundStyle(Theme.noteText.opacity(0.4))
+                    .tracking(typography.tracking)
             } else {
-                Text(MarkdownRenderer.attributedString(markdown))
+                Text(MarkdownRenderer.attributedString(markdown, typography: typography))
                     .foregroundStyle(Theme.noteText)
                     .tint(Theme.internalLink)
             }
         }
-        .font(.system(size: 13))
-        .lineSpacing(2)
+        .font(typography.body.swiftUIFont)
+        .modifier(LineHeightModifier(typography: typography))
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .environment(\.openURL, OpenURLAction { url in
             store.lastLinkOpen = Date()
@@ -250,26 +247,44 @@ struct MarkdownPreview: View {
     }
 }
 
+/// Exact line pitch where SwiftUI supports it (macOS 26+), extra leading otherwise.
+struct LineHeightModifier: ViewModifier {
+    let typography: ResolvedTypography
+
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *) {
+            content.lineHeight(.exact(points: typography.lineHeight))
+        } else {
+            content.lineSpacing(typography.lineSpacing)
+        }
+    }
+}
+
 enum MarkdownRenderer {
     static let internalScheme = "memable-note"
     /// `memable-file:<relative path>` wraps `../files/…` links so the store can resolve them.
     static let fileScheme = "memable-file"
 
-    static func attributedString(_ markdown: String) -> AttributedString {
+    static func attributedString(_ markdown: String, typography: ResolvedTypography) -> AttributedString {
         var result = AttributedString()
         let blocks = MarkdownParser.parse(markdown)
         for (index, block) in blocks.enumerated() {
             if index > 0 { result += AttributedString("\n") }
-            result += render(block)
+            result += render(block, typography)
+        }
+        // Letter spacing for everything except code, which keeps its monospaced grid.
+        for run in result.runs where run.tracking == nil {
+            result[run.range].tracking = typography.tracking
         }
         return result
     }
 
-    private static func render(_ block: MarkdownParser.Block) -> AttributedString {
+    private static func render(_ block: MarkdownParser.Block, _ typography: ResolvedTypography) -> AttributedString {
+        let inline = { (inlines: [MarkdownParser.Inline]) in Self.inline(inlines, typography) }
         switch block {
         case .heading(let level, let inlines):
             var text = inline(inlines)
-            text.font = .system(size: level <= 2 ? 15 : 14, weight: .bold)
+            text.font = (level <= 2 ? typography.heading : typography.subheading).swiftUIFont
             return text
         case .bullet(let inlines):
             return AttributedString("•  ") + inline(inlines)
@@ -283,8 +298,9 @@ enum MarkdownRenderer {
             return bar + text
         case .code(let code):
             var text = AttributedString(code.isEmpty ? " " : code)
-            text.font = .system(size: 12, design: .monospaced)
-            text.backgroundColor = Color.black.opacity(0.08)
+            text.font = typography.code.swiftUIFont
+            text.backgroundColor = Color.black.opacity(0.06)
+            text.tracking = 0
             return text
         case .blank:
             return AttributedString("")
@@ -293,7 +309,7 @@ enum MarkdownRenderer {
         }
     }
 
-    private static func inline(_ inlines: [MarkdownParser.Inline]) -> AttributedString {
+    private static func inline(_ inlines: [MarkdownParser.Inline], _ typography: ResolvedTypography) -> AttributedString {
         var result = AttributedString()
         for item in inlines {
             switch item {
@@ -301,12 +317,13 @@ enum MarkdownRenderer {
                 result += AttributedString(text)
             case .bold(let text):
                 var part = AttributedString(text)
-                part.font = .system(size: 13, weight: .bold)
+                part.font = typography.bold.swiftUIFont
                 result += part
             case .code(let text):
                 var part = AttributedString(text)
-                part.font = .system(size: 12, design: .monospaced)
-                part.backgroundColor = Color.black.opacity(0.08)
+                part.font = typography.code.swiftUIFont
+                part.backgroundColor = Color.black.opacity(0.06)
+                part.tracking = 0
                 result += part
             case .link(let label, let url):
                 var part = AttributedString(label)
@@ -336,6 +353,7 @@ enum MarkdownRenderer {
 /// Plain-text NSTextView: no rich text, no smart quotes/dashes, focuses itself on appear.
 struct PlainTextEditor: NSViewRepresentable {
     @Binding var text: String
+    var typography: ResolvedTypography
     var onEndEditing: () -> Void
     /// Files dropped into the editor; call the closure with the Markdown to insert at the drop point.
     var onDropFiles: (([URL], @escaping (String) -> Void) -> Void)?
@@ -368,11 +386,10 @@ struct PlainTextEditor: NSViewRepresentable {
         textView.isAutomaticSpellingCorrectionEnabled = false
         textView.isAutomaticLinkDetectionEnabled = false
         textView.drawsBackground = false
-        textView.font = NoteLayout.textFont
-        textView.textColor = Theme.noteTextNS
         textView.insertionPointColor = Theme.noteTextNS
         textView.textContainerInset = NoteLayout.textInset
         textView.string = text
+        Self.apply(typography, to: textView)
         textView.delegate = context.coordinator
         DispatchQueue.main.async {
             textView.window?.makeFirstResponder(textView)
@@ -384,15 +401,45 @@ struct PlainTextEditor: NSViewRepresentable {
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.parent = self
-        guard let textView = scrollView.documentView as? NSTextView, textView.string != text else { return }
-        let selection = textView.selectedRanges
-        textView.string = text
-        textView.selectedRanges = selection
+        guard let textView = scrollView.documentView as? FileDropTextView else { return }
+        if textView.string != text {
+            let selection = textView.selectedRanges
+            textView.string = text
+            textView.selectedRanges = selection
+            Self.apply(typography, to: textView)
+        } else if textView.appliedTypography != typography.settings, !textView.hasMarkedText() {
+            Self.apply(typography, to: textView)
+        }
+    }
+
+    /// Plain-text views keep one set of attributes for the whole text.
+    private static func apply(_ typography: ResolvedTypography, to textView: FileDropTextView) {
+        let attributes = typography.editorAttributes
+        textView.font = typography.body
+        textView.defaultParagraphStyle = typography.paragraphStyle
+        textView.typingAttributes = attributes
+        if let storage = textView.textStorage {
+            storage.beginEditing()
+            storage.setAttributes(attributes, range: NSRange(location: 0, length: storage.length))
+            storage.endEditing()
+        }
+        textView.originShift = typography.editorOriginShift
+        textView.appliedTypography = typography.settings
     }
 
     /// NSTextView that hands dropped file URLs to `onDropFiles` instead of inserting their paths.
     final class FileDropTextView: NSTextView {
         var onDropFiles: (([URL], @escaping (String) -> Void) -> Void)?
+        /// Moves the text up so its baselines match the SwiftUI preview (see `editorOriginShift`).
+        var appliedTypography: TypographySettings?
+        var originShift: CGFloat = 0 {
+            didSet { if originShift != oldValue { needsLayout = true; needsDisplay = true } }
+        }
+
+        override var textContainerOrigin: NSPoint {
+            let origin = super.textContainerOrigin
+            return NSPoint(x: origin.x, y: origin.y - originShift)
+        }
 
         override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
             guard let onDropFiles,
@@ -504,8 +551,8 @@ struct FileDropModifier: ViewModifier {
             }
             .overlay {
                 if isTargeted {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke(Theme.primary, style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
+                    RoundedRectangle(cornerRadius: Theme.noteRadius)
+                        .stroke(Theme.primary, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                         .background(Theme.primary.opacity(0.08))
                         .overlay(Label("Save file & insert link", systemImage: "paperclip")
                             .font(.system(size: 12, weight: .semibold))

@@ -2,50 +2,62 @@ import AppKit
 import MemableCore
 import SwiftUI
 
-/// Material 3 inspired palette carried over from the web version.
+/// Quiet, print-like palette: paper white, sumi ink and hairline rules.
+/// Color is reserved for the notes themselves and thin stage markers.
 enum Theme {
-    static let surface = Color(light: 0xFEF7FF, dark: 0x141218)
-    static let surfaceContainer = Color(light: 0xF3EDF7, dark: 0x211F26)
-    static let primary = Color(light: 0x6750A4, dark: 0xD0BCFF)
-    static let onPrimary = Color(light: 0xFFFFFF, dark: 0x381E72)
-    static let secondaryContainer = Color(light: 0xE8DEF8, dark: 0x4A4458)
-    static let outline = Color(light: 0x79747E, dark: 0x938F99)
-    static let error = Color(light: 0xB3261E, dark: 0xF2B8B5)
+    static let surface = Color(light: 0xF7F6F2, dark: 0x171716)
+    static let surfaceContainer = Color(light: 0xECEBE6, dark: 0x242423)
+    /// Sumi ink: selection, active group, focus.
+    static let primary = Color(light: 0x1C1C1C, dark: 0xECEBE7)
+    static let onPrimary = Color(light: 0xFFFFFF, dark: 0x1C1C1C)
+    static let secondaryContainer = Color(light: 0xE2E0DA, dark: 0x353431)
+    static let outline = Color(light: 0x8C8A85, dark: 0x8F8D88)
+    static let error = Color(light: 0xB8322A, dark: 0xF2B8B5)
+    static let hairline = Color.black.opacity(0.12)
 
-    /// Notes keep their pastel colors in dark mode, so their text is always dark.
-    static let noteText = Color(hex: 0x1D1B20)
-    static let noteTextNS = NSColor(hex: 0x1D1B20)
-    static let internalLink = Color(hex: 0x4B3A8F)
+    static let noteRadius: CGFloat = 4
+
+    /// Notes keep their paper colors in dark mode, so their text is always dark.
+    static let noteText = Color(hex: 0x222222)
+    static let noteTextNS = NSColor(hex: 0x222222)
+    static let internalLink = Color(hex: 0x2C4A73)
 
     static func columnBackground(_ role: KanbanColumnRole) -> Color {
-        switch role {
-        case .todo: return Color(light: 0xFFF6DD, dark: 0x3A3020)
-        case .progress: return Color(light: 0xE8F2FF, dark: 0x1E2A3A)
-        case .done: return Color(light: 0xE9F8EF, dark: 0x1E3326)
-        }
+        Color(light: 0xEFEEEA, dark: 0x1F1F1E)
     }
 
     static func columnHeader(_ role: KanbanColumnRole) -> Color {
+        Color.clear
+    }
+
+    /// Thin rule above each Kanban column: ochre, indigo, green.
+    static func columnAccent(_ role: KanbanColumnRole) -> Color {
         switch role {
-        case .todo: return Color(light: 0xFFE8AA, dark: 0x5A4520)
-        case .progress: return Color(light: 0xCFE5FF, dark: 0x203F60)
-        case .done: return Color(light: 0xCDEED8, dark: 0x1F5233)
+        case .todo: return Color(light: 0xB07A2A, dark: 0xD9A653)
+        case .progress: return Color(light: 0x2C4A73, dark: 0x7FA3D6)
+        case .done: return Color(light: 0x3E6B4C, dark: 0x7DB48E)
         }
     }
 
     static func columnBorder(_ role: KanbanColumnRole) -> Color {
-        switch role {
-        case .todo: return Color(hex: 0x7C4D00)
-        case .progress: return Color(hex: 0x0B5394)
-        case .done: return Color(hex: 0x0F6B3D)
-        }
+        outline.opacity(0.3)
     }
 }
 
 extension NoteColor {
-    var swiftUIColor: Color {
-        Color(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue, opacity: 1)
+    /// Muted, paper-like display tones (the stored value is still the color name).
+    var displayHex: UInt32 {
+        switch self {
+        case .yellow: return 0xF3E7B2
+        case .blue: return 0xDCE6EF
+        case .green: return 0xDFE8D6
+        case .red: return 0xF3DED7
+        case .gray: return 0xE7E5E0
+        case .pink: return 0xF0DFE5
+        }
     }
+
+    var swiftUIColor: Color { Color(hex: displayHex) }
 }
 
 extension NSColor {

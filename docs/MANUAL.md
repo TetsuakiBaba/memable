@@ -33,7 +33,7 @@ Each note in the current group gets a key shown in its header: `1`–`9`, `0`, t
 | `⌥⌘K` | Switch the group between Canvas and Kanban |
 | `⌘Z` | Undo delete |
 
-Global Quick Paste works while memable runs in the background. Enable it in **Settings → Shortcuts** and allow memable in **System Settings → Privacy & Security → Accessibility** so it can send `⌘V`.
+Global Quick Paste works while memable runs in the background. Enable it in **Settings → General → Shortcuts** and allow memable in **System Settings → Privacy & Security → Accessibility** so it can send `⌘V`.
 
 ## 3. Groups (Sidebar)
 
@@ -66,3 +66,15 @@ Open **Settings** with `⌘,`.
 - Each note is a Markdown file in `notes/`, images are in `assets/`, files dropped onto notes are in `files/`, and `layout.json` stores positions separately from the content.
 - **Export / Import JSON**: full backup of notes and groups (compatible with older versions). Files in `files/` are not included; copy that folder separately. Importing replaces the current data.
 - **Reset to Default**: deletes local notes and settings (files in a sync folder are kept).
+
+## 7. Typography
+
+**Settings → Typography** controls how note text is set, in both the Markdown preview and the editor. A sample note updates live.
+
+- **Latin Font / Japanese Font**: Latin text uses the first font, kana and kanji fall back to the Japanese font (default: Helvetica Neue + Hiragino Sans).
+- **Code Font**: monospaced font for `code` (default: SF Mono).
+- **Size**: body size in points; headings and code scale with it.
+- **Line Height**: line pitch as a multiple of the size (default 1.70×; Japanese body text reads well around 1.6–1.8×).
+- **Letter Spacing**: tracking in em (default +0.04 em). Code keeps its monospaced spacing.
+- **Proportional Japanese punctuation (palt)**: tightens the built-in space around 「」、。 and kana. Needs a Japanese font that supports `palt`.
+- **Restore Defaults** returns to the defaults above.

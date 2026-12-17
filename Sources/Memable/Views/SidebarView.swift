@@ -10,8 +10,9 @@ struct SidebarView: View {
         // toolbar's automatic top inset a second time and drift down the sidebar.
         VStack(spacing: 0) {
             HStack {
-                Text("Groups")
-                    .font(.subheadline.weight(.semibold))
+                Text("GROUPS")
+                    .font(.system(size: 10, weight: .semibold))
+                    .tracking(1.2)
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button { store.activeSheet = .newGroup } label: {
@@ -109,7 +110,7 @@ private struct GroupRowView: View {
         .frame(height: 28)
         .foregroundStyle(isActive ? Theme.onPrimary : Color.primary)
         .background(
-            RoundedRectangle(cornerRadius: 7)
+            RoundedRectangle(cornerRadius: Theme.noteRadius)
                 .fill(isActive ? Theme.primary : (isHovering ? Theme.secondaryContainer : Color.clear))
         )
         .overlay(dropIndicator)

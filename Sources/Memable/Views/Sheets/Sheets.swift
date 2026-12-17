@@ -311,8 +311,11 @@ struct HelpView: View {
                         ("Context", "Exports the current group, or only the notes selected with their checkbox (⌘-click a header)"),
                         ("Options", "Child groups, Done column, image data and an instruction for the receiving LLM")
                     ])
+                    section("Typography", [
+                        ("Fonts & spacing", "Settings → Typography: Latin / Japanese / code fonts, size, line height, letter spacing and palt")
+                    ])
                     section("Sync", [
-                        ("External folder", "Settings → Storage: choose a Dropbox / iCloud folder. Notes are saved as one Markdown file each and changes from other Macs are picked up live")
+                        ("External folder", "Settings → General → Storage: choose a Dropbox / iCloud folder. Notes are saved as one Markdown file each and changes from other Macs are picked up live")
                     ])
                 }
                 .padding(20)
@@ -343,6 +346,20 @@ struct HelpView: View {
 }
 
 struct SettingsView: View {
+    var body: some View {
+        TabView {
+            GeneralSettingsView()
+                .tabItem { Label("General", systemImage: "gearshape") }
+            Form { TypographySettingsSection() }
+                .formStyle(.grouped)
+                .frame(width: 560)
+                .fixedSize(horizontal: false, vertical: true)
+                .tabItem { Label("Typography", systemImage: "textformat") }
+        }
+    }
+}
+
+struct GeneralSettingsView: View {
     @Environment(MemableStore.self) private var store
     @State private var accessibilityTrusted = SystemPaste.isTrusted
 
@@ -410,10 +427,91 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 520)
+        .frame(width: 560)
         .fixedSize(horizontal: false, vertical: true)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             accessibilityTrusted = SystemPaste.isTrusted
+        }
+    }
+}
+
+/// Settings → Typography: fonts, size, line pitch, letter spacing and palt, with a live sample.
+struct TypographySettingsSection: View {
+    @Environment(MemableStore.self) private var store
+
+    private static let sample = """
+    ## 文字組み Typography
+    余白は、情報を整理するためのもうひとつの言葉である。「読む」ための行間と字間を整える。
+    Whitespace is not empty; it gives **structure** to `text`.
+    """
+
+    var body: some View {
+        @Bindable var store = store
+        Section {
+            familyPicker("Latin Font", selection: $store.typography.latinFamily,
+                         systemLabel: "System (SF Pro)", families: FontCatalog.all)
+            familyPicker("Japanese Font", selection: $store.typography.japaneseFamily,
+                         systemLabel: "System (Hiragino Sans UI)", families: FontCatalog.japanese)
+            familyPicker("Code Font", selection: $store.typography.monoFamily,
+                         systemLabel: "System (SF Mono)", families: FontCatalog.monospaced)
+            slider("Size", value: $store.typography.fontSize, in: TypographySettings.fontSizeRange, step: 0.5,
+                   format: { String(format: "%g pt", $0) })
+            slider("Line Height", value: $store.typography.lineHeight, in: TypographySettings.lineHeightRange, step: 0.05,
+                   format: { String(format: "%.2f×", $0) })
+            slider("Letter Spacing", value: $store.typography.letterSpacing,
+                   in: TypographySettings.letterSpacingRange, step: 0.01,
+                   format: { String(format: "%+.2f em", $0) })
+            Toggle("Proportional Japanese punctuation (palt)", isOn: $store.typography.proportionalJapanese)
+                .disabled(store.typography.japaneseFamily.isEmpty)
+                .help("Tightens the built-in spacing of 「」、。 and kana using the font's palt feature")
+            samplePreview
+            HStack {
+                Spacer()
+                Button("Restore Defaults") { store.typography = .default }
+                    .disabled(store.typography == .default)
+            }
+        } header: {
+            Text("Typography")
+        } footer: {
+            Text("Applies to note text. Line height is the line pitch as a multiple of the size (Japanese body text reads well around 1.6–1.8×); letter spacing is in em. palt needs a Japanese font and is ignored by fonts that lack it.")
+        }
+    }
+
+    private var samplePreview: some View {
+        MarkdownPreview(markdown: Self.sample)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(store.defaultNoteColor.swiftUIColor, in: RoundedRectangle(cornerRadius: Theme.noteRadius))
+            .overlay(RoundedRectangle(cornerRadius: Theme.noteRadius).stroke(Theme.hairline))
+            .allowsHitTesting(false)
+    }
+
+    private func familyPicker(_ title: String, selection: Binding<String>, systemLabel: String,
+                              families: [FontCatalog.Family]) -> some View {
+        Picker(title, selection: selection) {
+            Text(systemLabel).tag("")
+            // Keep a saved family selectable even when it is not installed on this Mac.
+            if !selection.wrappedValue.isEmpty, !families.contains(where: { $0.name == selection.wrappedValue }) {
+                Text("\(selection.wrappedValue) (missing)").tag(selection.wrappedValue)
+            }
+            Divider()
+            ForEach(families) { family in
+                Text(family.displayName).tag(family.name)
+            }
+        }
+    }
+
+    private func slider(_ title: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double,
+                        format: @escaping (Double) -> String) -> some View {
+        LabeledContent(title) {
+            HStack(spacing: 10) {
+                Slider(value: value, in: range, step: step)
+                Text(format(value.wrappedValue))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .frame(width: 64, alignment: .trailing)
+            }
         }
     }
 }

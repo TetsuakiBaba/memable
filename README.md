@@ -17,6 +17,7 @@ A temporary copy-and-paste sticky-note app for macOS, written in Swift / SwiftUI
 - **LLM Context Export**: copy or save selected notes, a group, or a group tree as structured Markdown
 - **Metadata**: stable IDs, titles, tags, source URLs, created/updated timestamps
 - **Multi-device sync** through any folder (Dropbox, iCloud Drive …), one Markdown file per note, with live reload
+- **Typography settings**: Latin / Japanese / code fonts, size, line height, letter spacing and proportional Japanese punctuation (`palt`)
 - Grid snap, align notes, undo delete (`⌘Z`), light / dark / system appearance
 - JSON backup import / export (compatible with the earlier Electron / web versions)
 

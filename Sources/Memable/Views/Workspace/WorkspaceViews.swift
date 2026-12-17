@@ -73,7 +73,7 @@ struct CanvasWorkspaceView: View {
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 6)
-                        .background(Theme.surfaceContainer, in: Capsule())
+                        .background(Theme.surfaceContainer, in: RoundedRectangle(cornerRadius: Theme.noteRadius))
                         .offset(x: 40, y: 40)
                         .allowsHitTesting(false)
                 }
@@ -115,7 +115,7 @@ struct CanvasBackground: View {
                     path.addEllipse(in: CGRect(x: x - 0.75, y: y - 0.75, width: 1.5, height: 1.5))
                 }
             }
-            context.fill(path, with: .color(Theme.outline.opacity(0.35)))
+            context.fill(path, with: .color(Theme.outline.opacity(0.3)))
         }
         .contentShape(Rectangle())
     }
@@ -126,7 +126,8 @@ struct DropHighlight: View {
         ZStack {
             Theme.primary.opacity(0.08)
             Text("Drop here")
-                .font(.title2.weight(.semibold))
+                .font(.title3.weight(.medium))
+                .tracking(1)
                 .foregroundStyle(Theme.primary)
         }
         .allowsHitTesting(false)
@@ -152,7 +153,7 @@ struct StickyNoteView: View {
                 .simultaneousGesture(TapGesture().onEnded {
                     if NSEvent.modifierFlags.contains(.command) { store.toggleSelection(note.id) }
                 })
-            Divider().opacity(0.3)
+            Theme.hairline.frame(height: 0.5)
             if note.type == .text {
                 NoteTextBody(note: note, fillsFrame: true)
             } else {
@@ -169,8 +170,10 @@ struct StickyNoteView: View {
             .frame(height: 16)
         }
         .background(note.color.swiftUIColor)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .shadow(color: .black.opacity(dragOrigin == nil ? 0.15 : 0.3), radius: dragOrigin == nil ? 3 : 8, y: 1)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.noteRadius))
+        .overlay(RoundedRectangle(cornerRadius: Theme.noteRadius).stroke(Theme.hairline, lineWidth: 0.5))
+        .shadow(color: .black.opacity(dragOrigin == nil ? 0.07 : 0.2), radius: dragOrigin == nil ? 1.5 : 10,
+                y: dragOrigin == nil ? 1 : 4)
         .overlay(selectionOutline)
         .simultaneousGesture(TapGesture().onEnded { store.bringToFront(note.id) })
         .opacity(dragOrigin == nil ? 1 : 0.92)
@@ -179,12 +182,12 @@ struct StickyNoteView: View {
     @ViewBuilder
     private var selectionOutline: some View {
         if store.highlightedNoteId == note.id {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(Theme.primary.opacity(0.6), lineWidth: 6)
+            RoundedRectangle(cornerRadius: Theme.noteRadius + 3)
+                .stroke(Theme.primary.opacity(0.5), lineWidth: 4)
                 .padding(-4)
         } else if store.selectedNoteIds.contains(note.id) {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(Theme.primary, lineWidth: 3)
+            RoundedRectangle(cornerRadius: Theme.noteRadius + 3)
+                .stroke(Theme.primary, lineWidth: 1.5)
                 .padding(-4)
         }
     }
@@ -329,14 +332,16 @@ struct KanbanColumnView: View {
     var body: some View {
         let cards = store.cardsInColumn(column.id)
         VStack(spacing: 0) {
-            HStack {
-                Text(column.name).font(.system(size: 13, weight: .semibold))
+            Theme.columnAccent(role).frame(height: 2)
+            HStack(alignment: .firstTextBaseline) {
+                Text(column.name).font(.system(size: 12, weight: .semibold)).tracking(0.6)
                 Spacer()
-                Text("\(cards.count)").font(.caption).foregroundStyle(.secondary)
+                Text("\(cards.count)").font(.system(size: 11).monospacedDigit()).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .background(Theme.columnHeader(role))
+            Theme.hairline.frame(height: 0.5).padding(.horizontal, 10)
 
             ViewThatFits(in: .vertical) {
                 cardList(cards)
@@ -356,9 +361,8 @@ struct KanbanColumnView: View {
         .overlay {
             if isDropTargeted || isHovered { Theme.primary.opacity(0.08).allowsHitTesting(false) }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.columnBorder(role), lineWidth: 1))
-        .shadow(color: .black.opacity(0.08), radius: 2, y: 1)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.noteRadius))
+        .overlay(RoundedRectangle(cornerRadius: Theme.noteRadius).stroke(Theme.columnBorder(role), lineWidth: 0.5))
         .onDrop(of: [.plainText], isTargeted: $isDropTargeted) { providers in
             guard let provider = providers.first(where: { $0.canLoadObject(ofClass: NSString.self) }) else { return false }
             _ = provider.loadObject(ofClass: NSString.self) { object, _ in
@@ -397,7 +401,7 @@ struct KanbanCardView: View {
                 .simultaneousGesture(TapGesture().onEnded {
                     if NSEvent.modifierFlags.contains(.command) { store.toggleSelection(note.id) }
                 })
-            Divider().opacity(0.3)
+            Theme.hairline.frame(height: 0.5)
             if note.type == .text {
                 NoteTextBody(note: note, fillsFrame: false, contentWidth: contentWidth - NoteLayout.textInset.width * 2 - 10)
             } else {
@@ -406,14 +410,14 @@ struct KanbanCardView: View {
             }
         }
         .background(note.color.swiftUIColor)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.black.opacity(0.06)))
-        .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.noteRadius))
+        .overlay(RoundedRectangle(cornerRadius: Theme.noteRadius).stroke(Theme.hairline, lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.06), radius: 1.5, y: 1)
         .overlay {
             if store.highlightedNoteId == note.id {
-                RoundedRectangle(cornerRadius: 14).stroke(Theme.primary.opacity(0.6), lineWidth: 6).padding(-4)
+                RoundedRectangle(cornerRadius: Theme.noteRadius + 3).stroke(Theme.primary.opacity(0.5), lineWidth: 4).padding(-4)
             } else if store.selectedNoteIds.contains(note.id) {
-                RoundedRectangle(cornerRadius: 14).stroke(Theme.primary, lineWidth: 3).padding(-4)
+                RoundedRectangle(cornerRadius: Theme.noteRadius + 3).stroke(Theme.primary, lineWidth: 1.5).padding(-4)
             }
         }
     }
